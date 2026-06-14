@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="数独">
+<meta name="theme-color" content="#0f1117">
+<title>数独</title>
+<link rel="manifest" id="manifest-link">
+<link rel="apple-touch-icon" id="apple-icon">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+:root{
+  --bg:#0f1117;--surface:#1a1d27;--surface2:#23263a;--accent:#7c6fe0;--accent2:#f0c060;
+  --text:#eeeaf8;--muted:#6b6880;--border:#2e3148;--given:#eeeaf8;--user:#a89ef0;
+  --err:#e05555;--sel-bg:#2a2550;--same-bg:#211e38;
+}
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:-apple-system,sans-serif;overflow:hidden}
+body{display:flex;flex-direction:column;align-items:center;padding:env(safe-area-inset-top,16px) 0 env(safe-area-inset-bottom,8px);max-width:430px;margin:0 auto;height:100dvh}
+.hdr{width:100%;display:flex;align-items:center;justify-content:space-between;padding:12px 20px 8px;flex-shrink:0}
+.hdr-title{font-size:22px;font-weight:700;letter-spacing:2px;color:var(--accent)}
+.hdr-right{display:flex;gap:10px;align-items:center}
+.pill{background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:5px 12px;font-size:12px;color:var(--muted)}
+.pill span{color:var(--text);font-weight:600}
+.icon-btn{background:var(--surface);border:1px solid var(--border);border-radius:50%;width:34px;height:34px;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:16px}
+.diff-row{display:flex;gap:8px;margin-bottom:10px;flex-shrink:0}
+.diff-btn{flex:1;background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:7px 0;font-size:11px;color:var(--muted);cursor:pointer;transition:all .15s}
+.diff-btn.active{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.board-wrap{flex:1;display:flex;align-items:center;justify-content:center;width:100%;padding:0 12px}
+.board{display:grid;grid-template-columns:repeat(9,1fr);border:2.5px solid var(--accent);border-radius:8px;overflow:hidden;width:100%;aspect-ratio:1}
+.cell{display:flex;align-items:center;justify-content:center;font-size:clamp(14px,4.5vw,20px);font-weight:500;border-right:1px solid var(--border);border-bottom:1px solid var(--border);cursor:pointer;transition:background .1s;position:relative;aspect-ratio:1}
+.cell:nth-child(3n){border-right:2px solid var(--accent)}
+.cell:nth-child(9n){border-right:none}
+.cell:nth-last-child(-n+9){border-bottom:none}
+.thick-bottom{border-bottom:2px solid var(--accent)!important}
+.cell.given{color:var(--given)}
+.cell.user-input{color:var(--user)}
+.cell.error{color:var(--err)!important}
+.cell.selected{background:var(--sel-bg)!important}
+.cell.same-val{background:var(--same-bg)}
+.cell.hint-flash{background:#2a3d2a!important;transition:background .3s}
+.notes{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);width:100%;height:100%;padding:1px}
+.notes span{font-size:clamp(6px,2vw,9px);display:flex;align-items:center;justify-content:center;color:var(--muted);line-height:1}
+.numpad{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;width:80%;max-width:320px;margin:0 auto;padding:6px 14px 4px;flex-shrink:0}
+.num-btn{background:var(--surface);border:1px solid var(--border);border-radius:8px;aspect-ratio:1/0.8;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:600;color:var(--text);cursor:pointer;transition:all .12s}
+.num-btn:active{transform:scale(.92);background:var(--surface2)}
+.num-btn.action{font-size:11px;color:var(--muted);flex-direction:column;gap:1px}
+.num-btn.action .icon{font-size:14px}
+.num-btn.notes-active{border-color:var(--accent);color:var(--accent)}
+.num-btn.eraser-btn{color:var(--err)}
+.num-btn.hint-btn{color:var(--accent2)}
+.status{display:flex;gap:16px;justify-content:center;padding:6px 0 8px;flex-shrink:0}
+.mistake-dots{display:flex;gap:5px;align-items:center}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--border)}
+.dot.used{background:var(--err)}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;z-index:10;backdrop-filter:blur(4px)}
+.modal{background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:2rem;text-align:center;max-width:280px;width:90%}
+.modal h2{font-size:24px;margin-bottom:.5rem;color:var(--accent)}
+.modal p{color:var(--muted);font-size:14px;margin-bottom:1.5rem}
+.modal-btn{background:var(--accent);color:#fff;border:none;border-radius:12px;padding:12px 32px;font-size:16px;font-weight:600;cursor:pointer;width:100%}
+.hidden{display:none!important}
+.timer{font-size:13px;color:var(--muted);letter-spacing:1px}
+</style>
+</head>
+<body>
+
+<div class="hdr">
+  <div class="hdr-title">数独</div>
+  <div class="hdr-right">
+    <div class="pill">ミス <span id="miss-count">0</span></div>
+    <div class="pill timer" id="timer">00:00</div>
+    <div class="icon-btn" onclick="newGame()" title="新しいゲーム">🔄</div>
+  </div>
+</div>
+
+<div class="diff-row" style="width:100%;padding:0 14px">
+  <button class="diff-btn active" onclick="setDiff('easy',this)">かんたん</button>
+  <button class="diff-btn" onclick="setDiff('normal',this)">ふつう</button>
+  <button class="diff-btn" onclick="setDiff('hard',this)">むずかしい</button>
+  <button class="diff-btn" onclick="setDiff('custom',this)">カスタム</button>
+</div>
+
+<div class="custom-row hidden" id="custom-row" style="width:100%;padding:0 14px 8px;display:flex;align-items:center;gap:10px;flex-shrink:0">
+  <input type="range" id="custom-slider" min="17" max="80" value="32" oninput="onCustomSlide(this.value)" onchange="newGame()" style="flex:1;accent-color:var(--accent)">
+  <div class="pill" style="white-space:nowrap">残り <span id="custom-val">32</span> マス</div>
+</div>
+
+<div class="board-wrap">
+  <div class="board" id="board"></div>
+</div>
+
+<div class="status">
+</div>
+
+<div class="numpad">
+  <button class="num-btn action eraser-btn" onclick="erase()"><span class="icon">⌫</span><span style="font-size:9px">消す</span></button>
+  <button class="num-btn" onclick="enterNum(1)">1</button>
+  <button class="num-btn" onclick="enterNum(2)">2</button>
+  <button class="num-btn" onclick="enterNum(3)">3</button>
+  <button class="num-btn action" id="notes-toggle" onclick="toggleNotes()"><span class="icon">✏️</span><span style="font-size:9px">メモ</span></button>
+  <button class="num-btn" onclick="enterNum(4)">4</button>
+  <button class="num-btn" onclick="enterNum(5)">5</button>
+  <button class="num-btn" onclick="enterNum(6)">6</button>
+  <button class="num-btn" onclick="enterNum(7)">7</button>
+  <button class="num-btn" onclick="enterNum(8)">8</button>
+  <button class="num-btn" onclick="enterNum(9)">9</button>
+  <button class="num-btn action hint-btn" onclick="useHint()"><span class="icon">💡</span><span style="font-size:9px">ヒント</span></button>
+  <button class="num-btn action" onclick="undoMove()"><span class="icon">↩️</span><span style="font-size:9px">元に戻す</span></button>
+</div>
+
+<div class="overlay hidden" id="overlay">
+  <div class="modal">
+    <div id="modal-emoji" style="font-size:48px;margin-bottom:8px">🎉</div>
+    <h2 id="modal-title">クリア！</h2>
+    <p id="modal-msg">おめでとうございます！</p>
+    <button class="modal-btn" onclick="newGame();closeModal()">もう一度</button>
+  </div>
+</div>
+
+<script>
+// ── SVGアイコンをData URIで埋め込み ──
+const ICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="80" fill="#0f1117"/><g fill="#7c6fe0" opacity="0.9"><rect x="80" y="80" width="100" height="100" rx="12"/><rect x="206" y="80" width="100" height="100" rx="12"/><rect x="332" y="80" width="100" height="100" rx="12"/><rect x="80" y="206" width="100" height="100" rx="12"/><rect x="206" y="206" width="100" height="100" rx="12"/><rect x="332" y="206" width="100" height="100" rx="12"/><rect x="80" y="332" width="100" height="100" rx="12"/><rect x="206" y="332" width="100" height="100" rx="12"/><rect x="332" y="332" width="100" height="100" rx="12"/></g><g fill="#fff" font-family="Georgia,serif" font-size="52" text-anchor="middle" dominant-baseline="central"><text x="130" y="130">5</text><text x="256" y="130" fill="#f0c060">3</text><text x="382" y="130">9</text><text x="130" y="256" fill="#f0c060">8</text><text x="256" y="256">1</text><text x="382" y="256">6</text><text x="130" y="382">2</text><text x="256" y="382">7</text><text x="382" y="382" fill="#f0c060">4</text></g></svg>`;
+const ICON_URL = 'data:image/svg+xml;base64,' + btoa(ICON_SVG);
+document.getElementById('apple-icon').href = ICON_URL;
+
+// ── Manifest をData URIで埋め込み ──
+const manifest = {
+  name:"数独", short_name:"数独", description:"シンプルな数独ゲーム",
+  start_url:".", display:"standalone",
+  background_color:"#0f1117", theme_color:"#0f1117", orientation:"portrait",
+  icons:[{src:ICON_URL, sizes:"512x512", type:"image/svg+xml", purpose:"any maskable"}]
+};
+const manifestBlob = new Blob([JSON.stringify(manifest)],{type:'application/manifest+json'});
+document.getElementById('manifest-link').href = URL.createObjectURL(manifestBlob);
+
+// ── Service Worker をインライン登録 ──
+const SW_CODE = `
+const CACHE='sudoku-v1';
+self.addEventListener('install',e=>e.waitUntil(
+  caches.open(CACHE).then(c=>c.add(self.location.href))
+));
+self.addEventListener('fetch',e=>e.respondWith(
+  caches.match(e.request).then(r=>r||fetch(e.request))
+));
+`;
+if('serviceWorker' in navigator){
+  const blob = new Blob([SW_CODE],{type:'application/javascript'});
+  navigator.serviceWorker.register(URL.createObjectURL(blob),{scope:'./'}).catch(()=>{});
+}
+
+// ── 難易度ごとの残すヒント数 ──
+const CLUES = { easy:40, normal:32, hard:24 };
+
+function getClueCount(){
+  if(diff==='custom'){
+    return parseInt(document.getElementById('custom-slider').value);
+  }
+  return CLUES[diff];
+}
+
+function onCustomSlide(v){
+  document.getElementById('custom-val').textContent=v;
+}
+
+// ランダムな完成盤を生成（バックトラッキング＋シャッフル）
+function generateFullGrid(){
+  const g=new Array(81).fill(0);
+  fillGrid(g);
+  return g;
+}
+function fillGrid(g){
+  const empty=g.indexOf(0);
+  if(empty===-1)return true;
+  const r=Math.floor(empty/9),c=empty%9;
+  const nums=shuffle([1,2,3,4,5,6,7,8,9]);
+  for(const n of nums){
+    if(valid(g,r,c,n)){
+      g[empty]=n;
+      if(fillGrid(g))return true;
+      g[empty]=0;
+    }
+  }
+  return false;
+}
+function shuffle(arr){
+  for(let i=arr.length-1;i>0;i--){
+    const j=Math.floor(Math.random()*(i+1));
+    [arr[i],arr[j]]=[arr[j],arr[i]];
+  }
+  return arr;
+}
+// 完成盤からマスを掘ってパズルを作る
+function makePuzzle(full,clues){
+  const puzzle=full.slice();
+  const positions=shuffle([...Array(81).keys()]);
+  let removed=0;
+  const toRemove=81-clues;
+  for(const pos of positions){
+    if(removed>=toRemove)break;
+    puzzle[pos]=0;removed++;
+  }
+  return puzzle;
+}
+
+let puzzle,solution,board,selected,notesMode,mistakes,history,diff,timerSecs,timerInt;
+
+function setDiff(d,btn){
+  diff=d;
+  document.querySelectorAll('.diff-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('custom-row').classList.toggle('hidden', d!=='custom');
+  newGame();
+}
+
+function newGame(){
+  diff=diff||'easy';
+  const full=generateFullGrid();
+  solution=full;
+  puzzle=makePuzzle(full,getClueCount());
+  board=puzzle.map(v=>({val:v,given:v!==0,notes:new Set()}));
+  selected=null;notesMode=false;mistakes=0;history=[];
+  clearInterval(timerInt);timerSecs=0;updateTimer();
+  timerInt=setInterval(()=>{timerSecs++;updateTimer()},1000);
+  document.getElementById('notes-toggle').classList.remove('notes-active');
+  document.getElementById('miss-count').textContent=0;
+  renderBoard();
+}
+
+function updateTimer(){
+  const m=String(Math.floor(timerSecs/60)).padStart(2,'0');
+  const s=String(timerSecs%60).padStart(2,'0');
+  document.getElementById('timer').textContent=m+':'+s;
+}
+
+function renderBoard(){
+  const bd=document.getElementById('board');
+  bd.innerHTML='';
+  for(let r=0;r<9;r++){
+    for(let c=0;c<9;c++){
+      const i=r*9+c;
+      const cell=document.createElement('div');
+      cell.className='cell'+(board[i].given?' given':board[i].val?' user-input':'');
+      if(r===2||r===5) cell.classList.add('thick-bottom');
+      cell.dataset.i=i;
+      if(board[i].notes.size&&!board[i].val){
+        const ng=document.createElement('div');ng.className='notes';
+        for(let n=1;n<=9;n++){const s=document.createElement('span');s.textContent=board[i].notes.has(n)?n:'';ng.appendChild(s);}
+        cell.appendChild(ng);
+      } else if(board[i].val){
+        if(board[i].error) cell.classList.add('error');
+        cell.textContent=board[i].val;
+      }
+      cell.addEventListener('click',()=>selectCell(i));
+      bd.appendChild(cell);
+    }
+  }
+  highlightSelected();
+}
+
+function selectCell(i){selected=i;highlightSelected();}
+
+function highlightSelected(){
+  document.querySelectorAll('.cell').forEach(c=>{
+    c.classList.remove('selected','same-val');
+    const i=parseInt(c.dataset.i);
+    if(i===selected){c.classList.add('selected');return;}
+    if(selected!==null&&board[selected].val&&board[i].val===board[selected].val) c.classList.add('same-val');
+  });
+}
+
+function enterNum(n){
+  if(selected===null)return;
+  const cell=board[selected];if(cell.given)return;
+  if(notesMode){
+    if(cell.val)return;
+    if(cell.notes.has(n))cell.notes.delete(n);else cell.notes.add(n);
+    history.push({i:selected,action:'note'});
+    renderBoard();return;
+  }
+  history.push({i:selected,prev:cell.val,prevErr:cell.error,prevNotes:new Set(cell.notes)});
+  cell.notes.clear();cell.val=n;
+  cell.error=(solution[selected]!==n);
+  if(cell.error){
+    mistakes++;
+    document.getElementById('miss-count').textContent=mistakes;
+  }
+  renderBoard();
+  if(!cell.error&&checkWin()){setTimeout(()=>{clearInterval(timerInt);showModal('🎉','クリア！',document.getElementById('timer').textContent+' でクリアしました！');},300);}
+}
+
+function erase(){
+  if(selected===null)return;
+  const cell=board[selected];if(cell.given)return;
+  history.push({i:selected,prev:cell.val,prevErr:cell.error,prevNotes:new Set(cell.notes)});
+  cell.val=0;cell.error=false;cell.notes.clear();renderBoard();
+}
+
+function toggleNotes(){
+  notesMode=!notesMode;
+  document.getElementById('notes-toggle').classList.toggle('notes-active',notesMode);
+}
+
+function undoMove(){
+  if(!history.length)return;
+  const h=history.pop();
+  if(h.action==='note'){board[h.i].notes=h.prevNotes||new Set();}
+  else{board[h.i].val=h.prev||0;board[h.i].error=h.prevErr||false;if(h.prevNotes)board[h.i].notes=h.prevNotes;}
+  renderBoard();
+}
+
+function useHint(){
+  if(selected===null){for(let i=0;i<81;i++){if(!board[i].given&&!board[i].val){selected=i;break;}}}
+  if(selected===null)return;
+  const cell=board[selected];if(cell.given)return;
+  cell.val=solution[selected];cell.error=false;cell.notes.clear();cell.given=true;
+  const el=document.querySelectorAll('.cell')[selected];
+  el.classList.add('hint-flash');
+  setTimeout(()=>el.classList.remove('hint-flash'),600);
+  renderBoard();
+}
+
+function checkWin(){return board.every((c,i)=>c.val===solution[i]);}
+
+function showModal(emoji,title,msg){
+  document.getElementById('modal-emoji').textContent=emoji;
+  document.getElementById('modal-title').textContent=title;
+  document.getElementById('modal-msg').textContent=msg;
+  document.getElementById('overlay').classList.remove('hidden');
+}
+function closeModal(){document.getElementById('overlay').classList.add('hidden');}
+
+function valid(g,r,c,n){
+  for(let i=0;i<9;i++){if(g[r*9+i]===n||g[i*9+c]===n)return false;}
+  const br=Math.floor(r/3)*3,bc=Math.floor(c/3)*3;
+  for(let i=0;i<3;i++)for(let j=0;j<3;j++){if(g[(br+i)*9+(bc+j)]===n)return false;}
+  return true;
+}
+
+diff='easy';newGame();
+</script>
+</body>
+</html>
